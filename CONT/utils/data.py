@@ -146,7 +146,7 @@ class PiImuToMomentsDataset(Dataset):
             tensor_pi = torch.hstack([foot_segmentation(tensor_pi), cop])
             tensor_pi = tensor_pi.permute(1, 0)
         else:
-            tensor_pi = torch.tensor([1,1])
+            tensor_pi = torch.tensor([1, 1])
 
         # Auxillary Information for Slope information
         if "_down_" in str(self.file_list_pi[idx]):
@@ -179,8 +179,8 @@ class PiImuToMomentsDataset(Dataset):
                 tensor_pi_full = torch.zeros(9, self.TENSOR_LENGTH)
                 tensor_pi_full[:, : tensor_pi.size(1)] = tensor_pi
                 tensor_pi = tensor_pi_full
-            else:
-                tensor_pi = torch.tensor([1,1])
+        else:
+            tensor_pi = torch.tensor([1,1])
 
         if tensor_imu.shape[1] != 4 * self.TENSOR_LENGTH:
             tensor_imu_full = torch.zeros(len(self.used_sensors), self.TENSOR_LENGTH * 4)

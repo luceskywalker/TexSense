@@ -88,3 +88,5 @@ temp/
 # System-specific files
 .DS_Store
 Thumbs.db
+/texsense_dataset/
+/data/

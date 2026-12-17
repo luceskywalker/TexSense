@@ -99,3 +99,163 @@ def plot_prediction(model, data_loader, device, idx=None, loader=''):
 
     plt.tight_layout()
     plt.show(block=False)
+
+
+def plot_single_frame_image(
+        frame_data,
+        ax,
+        output_path,
+        title,
+        cmap="viridis",
+        xlabel="Sensor Column",
+        ylabel="Sensor Row",
+        colorbar_label="Pressure Value",
+        show_plot=False,
+        cop_data=None,
+        naked=False,
+        show_zones=False,
+        is_lambda=False,
+        flip=False,
+        vmax=1,
+
+):
+    """
+    Plot and save a single pressure frame as an image with colorbar
+
+    :param frame_data: 2D array of pressure values to visualize
+    :type frame_data: np.ndarray
+    :param output_path: Full path where to save the image (nowhere if None)
+    :type output_path: str
+    :param title: Title for the plot
+    :type title: str
+    :param cmap: Colormap to use for the visualization
+    :type cmap: str
+    :param xlabel: Label for x-axis
+    :type xlabel: str
+    :param ylabel: Label for y-axis
+    :type ylabel: str
+    :param colorbar_label: Label for the colorbar
+    :type colorbar_label: str
+    :param show_plot: Whether to display the plot interactively
+    :type show_plot: bool
+    :param cop_data: Center of Pressure data as Nx2 array where each row is (row, column), or a single (row, column) tuple (optional)
+    :type cop_data: np.ndarray | tuple[float, float] | None
+    :param naked: If True, plot without axes and labels
+    :type naked: bool
+    :param show_zones: If True, overlay zone boundaries on the plot
+    :type show_zones: bool
+    :param is_lambda: If True, adjust plot settings for lambda environment -> return instead of saving files
+    :type is_lambda: bool
+    :param flip: If True, flip the x-axis to match typical foot orientation
+    :type flip: bool
+    """
+
+    # vmax = 0.1
+    zones = {
+    "total_foot": [(0, 31), (0, 11)],  # (0 - 100 %)
+    "toes": [(0, 6), (0,6)],  # (0 - 16 %)
+    "forefoot": [(6, 11), (0,6)],  # (16 - 45 %)
+    "midfoot": [(11, 21), (0,11)],  # (45 - 71 %)
+    "rearfoot": [(21, 31), (0, 11)] # (71 - 100 %)
+}
+    # fig, ax = plt.subplots(figsize=(10, 6), constrained_layout=True)
+    try:
+        im = ax.imshow(np.nan_to_num(frame_data), cmap=cmap, aspect="equal", interpolation="gaussian",
+                       vmin=0, vmax=vmax)
+        ax.set_title(title)
+        if naked:
+            ax.axis('off')
+        else:
+            ax.set_xlabel(xlabel)
+            ax.set_ylabel(ylabel)
+        cbar = plt.colorbar(im, ax=ax)
+        cbar.set_label(colorbar_label, rotation=270, labelpad=20)
+
+        # Draw COP trajectory if provided
+        if cop_data is not None:
+            # Handle both single tuple and array of tuples
+            if isinstance(cop_data, tuple):
+                # Single COP point (backward compatibility)
+                cop_row, cop_column = cop_data
+                if cop_row is not None and cop_column is not None:
+                    ax.plot(
+                        cop_column,
+                        cop_row,
+                        "rx",
+                        markersize=10,
+                        markeredgewidth=2,
+                        label="CoP",
+                    )
+                    ax.legend(loc="upper right", bbox_to_anchor=(-0.1, 1))
+            else:
+                # Array of COP points - draw trajectory
+                cop_data = np.array(cop_data)
+                if len(cop_data) > 0:
+                    # Filter out NaN values
+                    valid_mask = ~(np.isnan(cop_data[:, 0]) | np.isnan(cop_data[:, 1]))
+                    if valid_mask.any():
+                        valid_cops = cop_data[valid_mask]
+                        cop_rows = valid_cops[:, 0]
+                        cop_cols = valid_cops[:, 1]
+
+                        # Draw the COP trajectory line
+                        ax.plot(
+                            cop_cols,
+                            cop_rows,
+                            "r.",
+                            linewidth=2,
+                            alpha=0.7,
+                            label="CoP Path",
+                        )
+                        # Mark start and end points
+                        ax.plot(
+                            cop_cols[0],
+                            cop_rows[0],
+                            "rx",
+                            markersize=10,
+                            label="CoP Start",
+                        )
+                        # ax.plot(cop_cols[-1], cop_rows[-1], 'ro', markersize=8, label='COP End')
+                        ax.legend(loc="upper right", bbox_to_anchor=(-0.1, .65), frameon=False)
+
+        # Overlay zone boundaries if requested
+        if show_zones:
+            for zone, ((upper_bound, lower_bound), (left_bound, right_bound)) in zones.items():
+                if zone == "total_foot":
+                    continue  # Skip total foot zone
+                if zone == "forefoot":
+                    ax.axhline(xmin=0, xmax=.55, y=upper_bound - .5, color='white', linestyle='--', linewidth=2)
+                    ax.axhline(y=lower_bound + .5, color='white', linestyle='--', linewidth=2)
+                elif zone == "midfoot":
+                    ax.axhline(y=lower_bound - .5, color='white', linestyle='--', linewidth=2)
+                ax.text(
+                    -5,  # to the left of the image
+                    (upper_bound + lower_bound) / 2,
+                    zone,
+                    color='white',
+                    fontsize=10,
+                    ha='center',
+                    va='bottom',
+                    backgroundcolor='black'
+                )
+            ax.axvline(x=5.5, color='white', linestyle='--', linewidth=2)
+            ax.text(2.5, -1.5, "medial", color='white', fontsize=10, ha='center', va='bottom', backgroundcolor='black')
+            ax.text(8, -1.5, "lateral", color='white', fontsize=10, ha='center', va='bottom', backgroundcolor='black')
+
+        if flip:
+            ax.invert_xaxis()
+
+        # Save the plot
+        if is_lambda:
+            # In lambda environment, return image bytes in a buffer
+            buffer = BytesIO()
+            fig.savefig(buffer, format='png', dpi=150, bbox_inches="tight")
+            buffer.seek(0)  # Reset buffer position to start
+            return buffer  # Return the buffer containing image bytes
+        elif output_path:
+            plt.savefig(output_path, dpi=150, bbox_inches="tight")
+            print(f"Single frame image has been saved to {output_path}")
+    finally:
+        # Always close the figure if show_plot is False, even if an error occurred
+        if not show_plot:
+            plt.close(fig)

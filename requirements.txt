@@ -1,11 +1,12 @@
-pandas  # == 1.5.3
-pingouin  # == 0.5.5
+pandas # == 1.5.3
+pingouin # == 0.5.5
 numpy  # < 2.0
 matplotlib # <= 3.6.3
 tqdm
-torch # == 1.13.1
+torch # == 2.0.1 #1.13.1
 seaborn # <= 0.12.2
 optuna # <= 3.1.0
 scikit-learn # <= 1.2.2
 scikit-fda
 openpyxl
+spm1d
